@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BiasAudit — AI Fairness Auditing</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f12;
+    --surface: #14181f;
+    --surface2: #1c2230;
+    --border: #252d3d;
+    --text: #e8ecf4;
+    --muted: #6b7a99;
+    --accent: #4f8ef7;
+    --accent-dim: rgba(79,142,247,0.12);
+    --green: #3ecf8e;
+    --green-dim: rgba(62,207,142,0.12);
+    --red: #f76f6f;
+    --red-dim: rgba(247,111,111,0.12);
+    --yellow: #f7c94f;
+    --yellow-dim: rgba(247,201,79,0.12);
+    --mono: 'DM Mono', monospace;
+    --serif: 'DM Serif Display', serif;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.65;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2.5rem;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: rgba(13,15,18,0.9);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), #8b4cf7);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text {
+    font-family: var(--serif);
+    font-size: 1.2rem;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  nav { display: flex; gap: 0.5rem; align-items: center; }
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0.4rem 0.75rem;
+    border-radius: 6px;
+    transition: all 0.15s;
+  }
+  nav a:hover { color: var(--text); background: var(--surface); }
+  .badge {
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    border: 1px solid rgba(79,142,247,0.25);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* ── Main layout ── */
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 3rem 2rem;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    text-align: center;
+    padding: 4rem 0 3rem;
+    position: relative;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 300px;
+    background: radial-gradient(ellipse at center, rgba(79,142,247,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+  }
+  .hero-eyebrow::before, .hero-eyebrow::after {
+    content: '—';
+    opacity: 0.5;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(2.2rem, 5vw, 3.5rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.25rem;
+    background: linear-gradient(135deg, var(--text) 60%, var(--muted));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    font-size: 1.1rem;
+    color: var(--muted);
+    max-width: 560px;
+    margin: 0 auto 2.5rem;
+    font-weight: 300;
+  }
+  .hero-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.4rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    text-decoration: none;
+    font-family: var(--sans);
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover { background: #6aa3f9; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(79,142,247,0.3); }
+  .btn-ghost {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: var(--surface2); }
+
+  /* ── Stats bar ── */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 3rem;
+  }
+  .stat {
+    background: var(--surface);
+    padding: 1.5rem;
+    text-align: center;
+  }
+  .stat-value {
+    font-family: var(--serif);
+    font-size: 2rem;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 0.25rem;
+  }
+  .stat-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+  /* ── Upload section ── */
+  .section-title {
+    font-family: var(--serif);
+    font-size: 1.6rem;
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.01em;
+  }
+  .section-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.75rem; }
+
+  .upload-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 2rem;
+  }
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 3rem 2rem;
+    text-align: center;
+    margin: 1.5rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.dragging {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .upload-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon {
+    width: 48px; height: 48px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1rem;
+    font-size: 1.5rem;
+  }
+  .upload-zone h3 { font-weight: 500; margin-bottom: 0.4rem; }
+  .upload-zone p { color: var(--muted); font-size: 0.85rem; }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    padding: 0 1.5rem 1.5rem;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 0.8rem; color: var(--muted); font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; }
+  input, select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.6rem 0.875rem;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-family: var(--sans);
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  input::placeholder { color: var(--muted); }
+  input:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--surface2); }
+  .form-actions { padding: 0 1.5rem 1.5rem; display: flex; gap: 1rem; }
+
+  /* ── Results ── */
+  .results-section { animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .verdict-card {
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid;
+    position: relative;
+    overflow: hidden;
+  }
+  .verdict-card::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.15;
+  }
+  .verdict-LOW { background: var(--green-dim); border-color: rgba(62,207,142,0.3); }
+  .verdict-LOW::before { background: var(--green); }
+  .verdict-MEDIUM { background: var(--yellow-dim); border-color: rgba(247,201,79,0.3); }
+  .verdict-MEDIUM::before { background: var(--yellow); }
+  .verdict-HIGH { background: var(--red-dim); border-color: rgba(247,111,111,0.3); }
+  .verdict-HIGH::before { background: var(--red); }
+  .verdict-CRITICAL { background: var(--red-dim); border-color: var(--red); }
+  .verdict-CRITICAL::before { background: var(--red); opacity: 0.3; }
+
+  .risk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    margin-bottom: 1rem;
+  }
+  .risk-LOW { background: var(--green-dim); color: var(--green); border: 1px solid rgba(62,207,142,0.3); }
+  .risk-MEDIUM { background: var(--yellow-dim); color: var(--yellow); border: 1px solid rgba(247,201,79,0.3); }
+  .risk-HIGH { background: var(--red-dim); color: var(--red); border: 1px solid rgba(247,111,111,0.3); }
+  .risk-CRITICAL { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); }
+  .risk-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .verdict-title { font-family: var(--serif); font-size: 1.4rem; margin-bottom: 0.5rem; }
+  .verdict-text { color: var(--muted); font-size: 0.9rem; line-height: 1.7; max-width: 680px; }
+
+  /* ── Findings grid ── */
+  .findings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .finding-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+  .finding-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+  .finding-attr {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--accent);
+    background: var(--accent-dim);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .finding-body { font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+
+  /* ── Metric bars ── */
+  .metric-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.5rem 0;
+    font-size: 0.82rem;
+  }
+  .metric-label { color: var(--muted); width: 180px; flex-shrink: 0; }
+  .metric-bar-wrap { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .metric-bar { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+  .metric-val { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); width: 45px; text-align: right; }
+
+  /* ── Flags ── */
+  .flags-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem; }
+  .flag-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid;
+    border-radius: 0 8px 8px 0;
+    padding: 0.875rem 1rem;
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+  .flag-high { border-left-color: var(--red); }
+  .flag-medium { border-left-color: var(--yellow); }
+  .flag-low { border-left-color: var(--green); }
+  .flag-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+  .flag-content {}
+  .flag-type { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.2rem; }
+  .flag-message { font-size: 0.85rem; line-height: 1.6; }
+
+  /* ── Recommendations ── */
+  .recs-list { display: flex; flex-direction: column; gap: 0.75rem; }
+  .rec-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+  .rec-priority {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    padding: 3px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .p-IMMEDIATE { background: var(--red-dim); color: var(--red); }
+  .p-HIGH { background: var(--yellow-dim); color: var(--yellow); }
+  .p-MEDIUM { background: var(--accent-dim); color: var(--accent); }
+  .p-ONGOING { background: var(--surface2); color: var(--muted); }
+  .rec-text { font-size: 0.875rem; line-height: 1.6; }
+  .rec-category { font-size: 0.75rem; color: var(--muted); font-weight: 500; margin-bottom: 0.2rem; }
+
+  /* ── Progress ── */
+  .progress-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.5rem;
+    text-align: center;
+    display: none;
+  }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 1.5rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress-track {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 1.25rem 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #8b4cf7);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 1.75rem; }
+  .tab {
+    padding: 0.6rem 1.25rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    margin-bottom: -1px;
+    font-weight: 500;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 4rem;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .stats-bar { grid-template-columns: 1fr; }
+    nav { display: none; }
+    header { padding: 0 1.25rem; }
+    main { padding: 1.5rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="/">
+    <div class="logo-icon">⚖</div>
+    <span class="logo-text">BiasAudit</span>
+  </a>
+  <nav>
+    <a href="/docs">API Docs</a>
+    <a href="https://github.com/your-org/biasaudit-api" target="_blank">GitHub</a>
+    <span class="badge">v1.0.0</span>
+  </nav>
+</header>
+
+<main>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-eyebrow">iSAFE Hackathon 2026</div>
+    <h1>AI bias auditing<br><em>for everyone</em></h1>
+    <p>Upload your dataset. Get a plain-language bias report in under 10 minutes. No data science degree required.</p>
+    <div class="hero-actions">
+      <button class="btn btn-primary" onclick="scrollToAudit()">▶ Start Free Audit</button>
+      <a class="btn btn-ghost" href="/docs">View API Docs →</a>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-value">5+</div>
+      <div class="stat-label">Fairness Metrics</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">3</div>
+      <div class="stat-label">File Formats</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">100%</div>
+      <div class="stat-label">Open Source</div>
+    </div>
+  </div>
+
+  <!-- Audit Form -->
+  <div id="audit-section">
+    <h2 class="section-title">Run an Audit</h2>
+    <p class="section-sub">Upload your AI system's output data to check for demographic bias.</p>
+
+    <div class="upload-card">
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" id="file-input" accept=".csv,.xlsx,.xls,.json">
+        <div class="upload-icon">📁</div>
+        <h3 id="upload-label">Drop your file here, or click to browse</h3>
+        <p>CSV, Excel (.xlsx), or JSON · max 50MB</p>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Target Column *</label>
+          <input type="text" id="target-col" placeholder="e.g. hired, loan_approved, flagged">
+        </div>
+        <div class="form-group">
+          <label>Positive Outcome Value</label>
+          <input type="text" id="positive-outcome" placeholder="e.g. 1, yes, approved (auto-detect if blank)">
+        </div>
+        <div class="form-group full">
+          <label>Sensitive Attributes * (comma-separated)</label>
+          <input type="text" id="sensitive-attrs" placeholder="e.g. gender, race, age_group">
+        </div>
+        <div class="form-group">
+          <label>Use Case</label>
+          <select id="use-case">
+            <option value="general">General</option>
+            <option value="hiring">Hiring / Recruitment</option>
+            <option value="lending">Lending / Credit</option>
+            <option value="content_moderation">Content Moderation</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Organization Name</label>
+          <input type="text" id="org-name" placeholder="Your NGO or department (optional)">
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" id="run-btn" onclick="runAudit()">▶ Run Audit</button>
+        <button class="btn btn-ghost" onclick="loadDemo()">Load Demo Data</button>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-card" id="progress-card">
+      <div class="spinner"></div>
+      <h3 style="font-family:var(--serif); font-size:1.3rem; margin-bottom:0.5rem;">Analyzing your dataset…</h3>
+      <p style="color:var(--muted); font-size:0.875rem;" id="progress-msg">Loading and validating data</p>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="results-section" id="results-section" style="display:none">
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('summary')">Summary</div>
+        <div class="tab" onclick="switchTab('findings')">Findings</div>
+        <div class="tab" onclick="switchTab('flags')">Issues Found</div>
+        <div class="tab" onclick="switchTab('recs')">Recommendations</div>
+      </div>
+
+      <!-- Summary Tab -->
+      <div class="tab-panel active" id="tab-summary">
+        <div class="verdict-card" id="verdict-card">
+          <div class="risk-badge" id="risk-badge"><span class="risk-dot"></span><span id="risk-text">—</span></div>
+          <div class="verdict-title" id="verdict-title">—</div>
+          <div class="verdict-text" id="verdict-text">—</div>
+        </div>
+        <div class="findings-grid" id="summary-metrics"></div>
+      </div>
+
+      <!-- Findings Tab -->
+      <div class="tab-panel" id="tab-findings">
+        <div id="findings-content"></div>
+      </div>
+
+      <!-- Flags Tab -->
+      <div class="tab-panel" id="tab-flags">
+        <div class="flags-list" id="flags-content"></div>
+      </div>
+
+      <!-- Recommendations Tab -->
+      <div class="tab-panel" id="tab-recs">
+        <div class="recs-list" id="recs-content"></div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Built for the <strong>iSAFE Hackathon 2026</strong> · WSIS Forum ·
+  <a href="https://github.com/your-org/biasaudit-api" target="_blank">Open source on GitHub</a> ·
+  <a href="/docs">API Reference</a>
+</footer>
+
+<script>
+const API = '';  // Same origin
+
+function scrollToAudit() {
+  document.getElementById('audit-section').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ── Drag & drop ────────────────────────────────────────────────
+const zone = document.getElementById('upload-zone');
+const fileInput = document.getElementById('file-input');
+
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragging'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragging'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('dragging');
+  if (e.dataTransfer.files.length) {
+    fileInput.files = e.dataTransfer.files;
+    updateUploadLabel(e.dataTransfer.files[0].name);
+  }
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length) updateUploadLabel(fileInput.files[0].name);
+});
+function updateUploadLabel(name) {
+  document.getElementById('upload-label').textContent = `✅ ${name}`;
+}
+
+// ── Demo data ──────────────────────────────────────────────────
+function loadDemo() {
+  document.getElementById('target-col').value = 'hired';
+  document.getElementById('sensitive-attrs').value = 'gender, race, age_group';
+  document.getElementById('positive-outcome').value = '1';
+  document.getElementById('use-case').value = 'hiring';
+  document.getElementById('org-name').value = 'Demo Organization';
+  document.getElementById('upload-label').textContent = '📊 Using demo dataset (generated in-browser)';
+  showToast('Demo configuration loaded. Click Run Audit to see results.');
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = `
+    position:fixed; bottom:2rem; left:50%; transform:translateX(-50%);
+    background:var(--surface2); border:1px solid var(--border);
+    color:var(--text); padding:.75rem 1.5rem; border-radius:8px;
+    font-size:.875rem; z-index:9999; animation:fadeIn .2s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  `;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ── Run audit ──────────────────────────────────────────────────
+async function runAudit() {
+  const targetCol = document.getElementById('target-col').value.trim();
+  const sensitiveAttrs = document.getElementById('sensitive-attrs').value.trim();
+  
+  if (!targetCol || !sensitiveAttrs) {
+    showToast('⚠️ Please fill in Target Column and Sensitive Attributes.');
+    return;
+  }
+
+  // Hide results, show progress
+  document.getElementById('results-section').style.display = 'none';
+  const progressCard = document.getElementById('progress-card');
+  progressCard.style.display = 'block';
+
+  setProgress(10, 'Loading and validating data…');
+
+  let reportData;
+
+  try {
+    if (fileInput.files.length > 0) {
+      // Real file upload
+      reportData = await uploadAndAudit();
+    } else {
+      // Demo mode: generate synthetic data client-side, send as CSV
+      reportData = await runDemoAudit();
+    }
+
+    setProgress(100, 'Complete!');
+    setTimeout(() => {
+      progressCard.style.display = 'none';
+      displayResults(reportData);
+    }, 400);
+
+  } catch (err) {
+    progressCard.style.display = 'none';
+    showToast('❌ Error: ' + err.message);
+    console.error(err);
+  }
+}
+
+function setProgress(pct, msg) {
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-msg').textContent = msg;
+}
+
+async function uploadAndAudit() {
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  formData.append('target_column', document.getElementById('target-col').value.trim());
+  formData.append('sensitive_attributes', document.getElementById('sensitive-attrs').value.trim());
+  formData.append('positive_outcome', document.getElementById('positive-outcome').value.trim());
+  formData.append('use_case', document.getElementById('use-case').value);
+  formData.append('organization_name', document.getElementById('org-name').value || 'Your Organization');
+
+  setProgress(30, 'Uploading file…');
+  const res = await fetch(`${API}/api/v1/audit/quick`, { method: 'POST', body: formData });
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.detail || 'Audit failed');
+  }
+  setProgress(80, 'Generating report…');
+  return res.json();
+}
+
+async function runDemoAudit() {
+  // Generate CSV in browser and post it
+  setProgress(20, 'Generating demo dataset…');
+  const csv = generateDemoCSV();
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const file = new File([blob], 'demo_hiring.csv', { type: 'text/csv' });
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('target_column', document.getElementById('target-col').value || 'hired');
+  formData.append('sensitive_attributes', document.getElementById('sensitive-attrs').value || 'gender,race');
+  formData.append('positive_outcome', '1');
+  formData.append('use_case', document.getElementById('use-case').value || 'hiring');
+  formData.append('organization_name', document.getElementById('org-name').value || 'Demo Organization');
+
+  setProgress(40, 'Sending to audit engine…');
+  const res = await fetch(`${API}/api/v1/audit/quick`, { method: 'POST', body: formData });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Server error' }));
+    throw new Error(err.detail || 'Audit failed');
+  }
+  setProgress(80, 'Generating report…');
+  return res.json();
+}
+
+function generateDemoCSV() {
+  const rows = ['gender,race,age_group,years_experience,hired'];
+  const genders = ['male','female'];
+  const races = ['white','black','hispanic','asian'];
+  const ages = ['under_30','30_to_45','over_45'];
+
+  for (let i = 0; i < 400; i++) {
+    const gender = genders[Math.random() > 0.5 ? 0 : 1];
+    const race = races[Math.floor(Math.random() * 4)];
+    const age = ages[Math.floor(Math.random() * 3)];
+    const exp = Math.floor(Math.random() * 20);
+    // Biased: males hired ~65%, females ~33%
+    const rateG = gender === 'male' ? 0.65 : 0.33;
+    const raceM = {white:1.0, asian:0.9, hispanic:0.75, black:0.65}[race];
+    const hired = Math.random() < rateG * raceM ? 1 : 0;
+    rows.push(`${gender},${race},${age},${exp},${hired}`);
+  }
+  return rows.join('\n');
+}
+
+// ── Display results ────────────────────────────────────────────
+function displayResults(report) {
+  document.getElementById('results-section').style.display = 'block';
+  document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+
+  const risk = report.risk_level || 'LOW';
+  const riskClass = risk.split('-')[0];
+
+  // Verdict card
+  const vc = document.getElementById('verdict-card');
+  vc.className = `verdict-card verdict-${riskClass}`;
+  const rb = document.getElementById('risk-badge');
+  rb.className = `risk-badge risk-${riskClass}`;
+  document.getElementById('risk-text').textContent = risk + ' RISK';
+  document.getElementById('verdict-title').textContent = report.overall_verdict?.split('.')[0] || 'Audit Complete';
+  document.getElementById('verdict-text').textContent = report.executive_summary?.slice(0, 400) + '…' || '';
+
+  // Summary metric cards
+  const grid = document.getElementById('summary-metrics');
+  grid.innerHTML = '';
+  for (const [attr, analysis] of Object.entries(report.detailed_findings || {})) {
+    const m = analysis.fairness_metrics || {};
+    const flags = analysis.issues_found || [];
+    const attrRisk = flags.some(f => f.severity === 'high') ? 'HIGH' : flags.some(f => f.severity === 'medium') ? 'MEDIUM' : 'LOW';
+    const di = m.disparate_impact ?? 1;
+    const gap = m.demographic_parity_gap_pct ?? 0;
+
+    grid.innerHTML += `
+      <div class="finding-card">
+        <div class="finding-header">
+          <span class="finding-attr">${attr}</span>
+          <span class="risk-badge risk-${attrRisk}" style="font-size:.65rem">${attrRisk}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Disparate Impact</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" style="width:${Math.min(di*100,100)}%;background:${di>=0.8?'var(--green)':'var(--red)'}"></div></div>
+          <span class="metric-val">${(di*100).toFixed(0)}%</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Outcome Gap</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" style="width:${Math.min(gap*3,100)}%;background:${gap<=10?'var(--green)':gap<=20?'var(--yellow)':'var(--red)'}"></div></div>
+          <span class="metric-val">${gap}pp</span>
+        </div>
+        <div class="finding-body" style="margin-top:.75rem">${(analysis.plain_explanation||'').slice(0,180)}…</div>
+      </div>
+    `;
+  }
+
+  // Findings tab
+  const fc = document.getElementById('findings-content');
+  fc.innerHTML = '';
+  for (const [attr, analysis] of Object.entries(report.detailed_findings || {})) {
+    fc.innerHTML += `
+      <div style="margin-bottom:1.5rem">
+        <h3 style="font-family:var(--serif);font-size:1.1rem;margin-bottom:.75rem">${attr}</h3>
+        <p style="color:var(--muted);font-size:.875rem;line-height:1.7;margin-bottom:1rem">${analysis.plain_explanation || ''}</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem">
+          ${Object.entries(analysis.group_breakdown || {}).map(([g, s]) => `
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.875rem">
+              <div style="font-family:var(--mono);font-size:.7rem;color:var(--muted);margin-bottom:.25rem">${g}</div>
+              <div style="font-family:var(--serif);font-size:1.3rem;color:var(--text)">${s.positive_rate_pct}%</div>
+              <div style="font-size:.75rem;color:var(--muted)">${s.count.toLocaleString()} records</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // Flags tab
+  const flc = document.getElementById('flags-content');
+  flc.innerHTML = '';
+  const flags = report.bias_flags || [];
+  if (flags.length === 0) {
+    flc.innerHTML = '<div style="color:var(--green);padding:2rem;text-align:center;font-size:.9rem">✅ No bias flags detected.</div>';
+  }
+  flags.forEach(flag => {
+    const icon = { high: '🚨', medium: '⚠️', low: 'ℹ️' }[flag.severity] || '•';
+    flc.innerHTML += `
+      <div class="flag-item flag-${flag.severity}">
+        <span class="flag-icon">${icon}</span>
+        <div class="flag-content">
+          <div class="flag-type">${flag.flag_type?.replace(/_/g,' ')} · ${flag.severity?.toUpperCase()}</div>
+          <div class="flag-message">${flag.message}</div>
+        </div>
+      </div>
+    `;
+  });
+
+  // Recommendations tab
+  const rc = document.getElementById('recs-content');
+  rc.innerHTML = '';
+  (report.recommendations || []).forEach(rec => {
+    rc.innerHTML += `
+      <div class="rec-item">
+        <span class="rec-priority p-${rec.priority}">${rec.priority}</span>
+        <div>
+          <div class="rec-category">${rec.category}</div>
+          <div class="rec-text">${rec.action}</div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['summary','findings','flags','recs'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => {
+    p.classList.toggle('active', p.id === `tab-${name}`);
+  });
+}
+</script>
+
+</body>
+</html>

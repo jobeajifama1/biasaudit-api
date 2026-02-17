@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  biasaudit:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DEBUG=false
+      - UPLOAD_DIR=/app/uploads
+      - REPORTS_DIR=/app/reports
+    volumes:
+      - uploads:/app/uploads
+      - reports:/app/reports
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  uploads:
+  reports:
