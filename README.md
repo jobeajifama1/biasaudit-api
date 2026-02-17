@@ -237,7 +237,7 @@ biasaudit-api/
 ## Roadmap
 
 - [ ] PDF report export
-- [ ] Multilingual reports (French, Spanish, Arabic, Swahili)
+- [ ] Multilingual reports (French, Wolof, Yoruba, Swahili)
 - [ ] Pre-built connectors for common HR/lending platforms
 - [ ] Longitudinal monitoring (track bias over time)
 - [ ] Algorithmic recourse suggestions
