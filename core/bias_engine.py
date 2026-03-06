@@ -20,13 +20,6 @@ warnings.filterwarnings('ignore')
 
 
 class BiasAuditEngine:
-    """
-    Main bias auditing engine.
-    
-    Analyzes a dataset for demographic bias across one or more
-    sensitive attributes relative to a target outcome column.
-    """
-    
     # Thresholds based on legal/regulatory standards
     DISPARATE_IMPACT_THRESHOLD = 0.8   # 80% Rule (EEOC / US employment law)
     PVALUE_THRESHOLD = 0.05            # Statistical significance
